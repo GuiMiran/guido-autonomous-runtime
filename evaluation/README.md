@@ -1,7 +1,7 @@
 # Bounded evaluation executor
 
 Read [spec.md](spec.md) and the threat-model limits before enabling this module.
-It is a dependency-free Node host adapter, separate from the existing .NET app.
+It is a dependency-free Node host adapter, separate from the planning control plane.
 It does not implement repository mutation, model generation or a general agent
 runtime. SPECTRA owns expected answers and scores; this module only executes a
 single-file CommonJS candidate against one JSON input.

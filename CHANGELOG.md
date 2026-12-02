@@ -1,6 +1,7 @@
 # Changelog
 
 ## [Unreleased]
+- Remove the historical .NET demo (src/, tests/, committed build output and TestResults, solution file, demo auth specs and its docs). CI now runs the unit tests of the two live Node modules, autonomy and evaluation.
 - Add root AGENTS navigation to the SPECTRA governance hub and an explicit,
   commit-pinned guido-governance context entry; no automatic trust or write authority.
 - Estructura inicial del runtime agentic creada
