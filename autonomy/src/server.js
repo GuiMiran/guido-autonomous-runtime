@@ -58,7 +58,14 @@ export function createApp(config) {
     writeLine(statePath, { type: 'update', id, patch });
   };
   const repositoryLoader = config.repositoryLoader ?? loadRepositoryContext;
+  if (config.budget !== undefined && config.inference) throw new Error('BUDGET_REQUIRES_BUILTIN_INFERENCE');
+  // loadTasks requeues interrupted work. Never replay a potentially billed attempt.
+  for (const task of tasks.values()) {
+    if (task.status === 'queued' && task.billingAttemptReserved)
+      update(task.id, {status:'failed', errorCode:'BILLING_UNCERTAIN', updatedAt:new Date().toISOString()});
+  }
   const inference = config.inference ?? createModelInference({
+    budget: config.budget,
     modelUrl: config.modelUrl,
     modelToken: config.modelToken,
     model: config.model,
@@ -88,12 +95,17 @@ export function createApp(config) {
       }
       const prompt = source ? composeRepositoryGoal(task.goal, source) : task.goal;
       try {
-        const plan = await inference(prompt, metrics => audit('model.usage', { taskId: task.id, ...metrics }));
+        if (config.budget) update(task.id, {billingAttemptReserved:true});
+        const plan = await inference(prompt, metrics => {
+          audit('model.usage', { taskId: task.id, ...metrics });
+          if (config.budget) update(task.id, {usage:metrics});
+        });
         update(task.id, { status: 'completed', plan, updatedAt: new Date().toISOString() });
         audit('task.completed', { taskId: task.id, planSha256: digest(plan) });
-      } catch {
-        update(task.id, { status: 'failed', errorCode: 'INFERENCE_FAILED', updatedAt: new Date().toISOString() });
-        audit('task.failed', { taskId: task.id, errorCode: 'INFERENCE_FAILED' });
+      } catch (error) {
+        const errorCode = error?.message === 'MODEL_BUDGET_EXCEEDED' ? error.message : 'INFERENCE_FAILED';
+        update(task.id, { status: 'failed', errorCode, updatedAt: new Date().toISOString() });
+        audit('task.failed', { taskId: task.id, errorCode });
       }
     } finally { busy = false; }
   }
@@ -165,6 +177,7 @@ export function createApp(config) {
 if (process.argv[1] && resolve(process.argv[1]) === resolve(new URL(import.meta.url).pathname)) {
   const app = createApp({
     token: process.env.GUIDO_API_TOKEN,
+    budget: process.env.GUIDO_MODEL_BUDGET === undefined ? undefined : JSON.parse(process.env.GUIDO_MODEL_BUDGET),
     modelUrl: process.env.GUIDO_MODEL_URL,
     modelToken: process.env.GUIDO_MODEL_TOKEN,
     model: process.env.GUIDO_MODEL,

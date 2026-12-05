@@ -116,3 +116,31 @@ Each built-in inference attempt emits model.usage in the audit journal. Join by 
 with the terminal event. Unknown token counts are null. Cached input is part of input.
 promptChars measures user-message UTF-16 units only. Compare matched tasks and review
 plan correctness before claiming savings. Apply provider rates separately.
+
+## Optional per-task inference budget
+
+Set this on the server and restart. Example figures are fictional. Replace rates
+and limits for your configured model before use. Unset preserves previous behavior.
+
+```sh
+export GUIDO_MODEL_BUDGET='{"maxTokens":5000,"maxNanoUsd":10000000,"input":1000,"cached":250,"output":3000,"overheadTokens":128}'
+```
+
+All fields are required nonnegative integers. One USD equals 1,000,000,000 nano-USD.
+Rates are nano-USD per token (multiply USD per million tokens by 1000).
+The example allows $0.01 per task. Use identical input and cached rates without discounts.
+
+The built-in planner makes one call per task. Before sending, it estimates input
+using serialized UTF-8 bytes plus configured template overhead, reserves full output
+and assumes no cache discount. Either limit can block the call (MODEL_BUDGET_EXCEEDED).
+This estimate can reject affordable requests or miss provider-specific overhead.
+Use provider spending controls for hard billing limits. There is no shared daily cap.
+Use an Idempotency-Key across client retries. Interrupted reserved tasks fail with
+BILLING_UNCERTAIN on restart. Check provider records before submitting again.
+
+Inspect usage on the authenticated task or model.usage audit event. costNanoUsd
+uses configured rates and reported counts. Missing cache detail uses full input
+price (upper-estimate when discounted). Missing totals mean unknown, including
+network failures. Blocked calls cost zero. overBudget flags estimated overruns
+after a call. Fees, taxes and other provider charges are excluded. Compare matched
+GastroFlow tasks with distinct keys, identical goals and reviewed answers.
