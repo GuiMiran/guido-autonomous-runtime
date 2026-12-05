@@ -10,9 +10,12 @@ export function createModelInference({
 } = {}) {
   if (!['ollama', 'openai-compatible'].includes(modelProvider))
     throw new Error('INVALID_MODEL_PROVIDER');
-  return async function infer(prompt) {
+  return async function infer(prompt, report = () => {}) {
     if (typeof prompt !== 'string' || !prompt.trim() || prompt.length > 3000)
       throw new Error('MODEL_INPUT_OUT_OF_BOUNDS');
+    const started = performance.now();
+    const count = n => Number.isSafeInteger(n) && n >= 0 ? n : null;
+    let body;
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
     try {
@@ -48,13 +51,20 @@ export function createModelInference({
         body: JSON.stringify(request)
       });
       if (!response.ok) throw new Error('MODEL_HTTP_' + response.status);
-      const body = await response.json();
+      body = await response.json();
       const answer = ollama ? body?.response : body?.choices?.[0]?.message?.content;
       if (typeof answer !== 'string' || !answer.trim())
         throw new Error('EMPTY_MODEL_RESPONSE');
       return answer.slice(0, 12000);
     } finally {
       clearTimeout(timer);
+      report({
+        modelProvider, model, elapsedMs: Math.round(performance.now() - started),
+        promptChars: prompt.length,
+        inputTokens: count(modelProvider === 'ollama' ? body?.prompt_eval_count : body?.usage?.prompt_tokens),
+        outputTokens: count(modelProvider === 'ollama' ? body?.eval_count : body?.usage?.completion_tokens),
+        cachedInputTokens: count(body?.usage?.prompt_tokens_details?.cached_tokens)
+      });
     }
   };
 }

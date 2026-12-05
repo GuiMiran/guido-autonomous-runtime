@@ -77,7 +77,7 @@ export function createApp(config) {
       let source = null;
       if (task.repository) {
         try {
-          source = await repositoryLoader(task.repository);
+          source = await repositoryLoader(task.repository, { sourcePath: task.sourcePath });
           update(task.id, { sourceRevision: source.revision, evidence: source.evidence });
           audit('repository.read', { taskId: task.id, repository: source.repository, revision: source.revision, evidence: source.evidence });
         } catch {
@@ -88,7 +88,7 @@ export function createApp(config) {
       }
       const prompt = source ? composeRepositoryGoal(task.goal, source) : task.goal;
       try {
-        const plan = await inference(prompt);
+        const plan = await inference(prompt, metrics => audit('model.usage', { taskId: task.id, ...metrics }));
         update(task.id, { status: 'completed', plan, updatedAt: new Date().toISOString() });
         audit('task.completed', { taskId: task.id, planSha256: digest(plan) });
       } catch {
@@ -128,13 +128,15 @@ export function createApp(config) {
         return json(res, 400, { error: 'INVALID_GOAL' });
       if (body.repository !== undefined && (typeof body.repository !== 'string' || !Object.hasOwn(REPOSITORIES, body.repository)))
         return json(res, 400, { error: 'REPOSITORY_NOT_ALLOWLISTED' });
+      if (body.sourcePath !== undefined && !REPOSITORIES[body.repository]?.files?.includes(body.sourcePath))
+        return json(res, 400, { error: 'PATH_NOT_ALLOWLISTED' });
       const key = req.headers['idempotency-key'];
       if (key !== undefined && (typeof key !== 'string' || !/^[a-zA-Z0-9][a-zA-Z0-9_.:-]{0,127}$/.test(key)))
         return json(res, 400, { error: 'INVALID_IDEMPOTENCY_KEY' });
       if (key !== undefined) {
         const existing = [...tasks.values()].find(t => t.idempotencyKey === key);
         if (existing) {
-          if (existing.goal !== body.goal.trim() || (existing.repository ?? null) !== (body.repository ?? null))
+          if (existing.sourcePath !== body.sourcePath || existing.goal !== body.goal.trim() || (existing.repository ?? null) !== (body.repository ?? null))
             return json(res, 409, { error: 'IDEMPOTENCY_CONFLICT' });
           return json(res, 200, { id: existing.id, status: existing.status, reused: true });
         }
@@ -142,7 +144,7 @@ export function createApp(config) {
       if ([...tasks.values()].filter(t => ['queued','running'].includes(t.status)).length >= MAX_QUEUE)
         return json(res, 429, { error: 'QUEUE_FULL' });
       const now = new Date().toISOString();
-      const task = { id: randomUUID(), goal: body.goal.trim(), ...(body.repository ? { repository: body.repository } : {}), ...(key ? { idempotencyKey: key } : {}), status: 'queued', createdAt: now, updatedAt: now };
+      const task = { id: randomUUID(), goal: body.goal.trim(), ...(body.repository ? { repository: body.repository } : {}), ...(body.sourcePath ? { sourcePath: body.sourcePath } : {}), ...(key ? { idempotencyKey: key } : {}), status: 'queued', createdAt: now, updatedAt: now };
       tasks.set(task.id, task);
       writeLine(statePath, { type: 'task', task });
       audit('task.submitted', { taskId: task.id, goalSha256: digest(task.goal) });
