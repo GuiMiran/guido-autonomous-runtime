@@ -1,0 +1,1 @@
+Read AGENTS.md and apply INV-SDD-001 to $ARGUMENTS. Identify improvement or correction. Start or resume the matching Spec Kit change, preserving the planning commit. Stop for missing tools or ambiguous requirements. Run applicable checks, record evidence and report blockers. Never merge or deploy automatically.
