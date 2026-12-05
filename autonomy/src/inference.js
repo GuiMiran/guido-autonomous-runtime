@@ -1,6 +1,8 @@
+import {validateBudget, reserve, account} from './budget.js';
 // The trusted runtime owns network access and inference parameters.
 // Model output is untrusted text. No tool calls are accepted or executed.
 export function createModelInference({
+  budget,
   modelUrl = 'http://127.0.0.1:8000/v1/chat/completions',
   modelToken = '',
   model = 'Qwen/Qwen3-32B',
@@ -10,12 +12,13 @@ export function createModelInference({
 } = {}) {
   if (!['ollama', 'openai-compatible'].includes(modelProvider))
     throw new Error('INVALID_MODEL_PROVIDER');
+  const policy = validateBudget(budget);
   return async function infer(prompt, report = () => {}) {
     if (typeof prompt !== 'string' || !prompt.trim() || prompt.length > 3000)
       throw new Error('MODEL_INPUT_OUT_OF_BOUNDS');
     const started = performance.now();
     const count = n => Number.isSafeInteger(n) && n >= 0 ? n : null;
-    let body;
+    let body, reservation;
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
     try {
@@ -42,6 +45,10 @@ export function createModelInference({
               { role: 'user', content: prompt }
             ]
           };
+      if (policy) {
+        reservation = reserve(request, policy);
+        if (!reservation.allowed) throw new Error('MODEL_BUDGET_EXCEEDED');
+      }
       const response = await fetchImpl(modelUrl, {
         method: 'POST', signal: controller.signal,
         headers: {
@@ -58,13 +65,15 @@ export function createModelInference({
       return answer.slice(0, 12000);
     } finally {
       clearTimeout(timer);
-      report({
+      const usage = {
         modelProvider, model, elapsedMs: Math.round(performance.now() - started),
         promptChars: prompt.length,
         inputTokens: count(modelProvider === 'ollama' ? body?.prompt_eval_count : body?.usage?.prompt_tokens),
         outputTokens: count(modelProvider === 'ollama' ? body?.eval_count : body?.usage?.completion_tokens),
         cachedInputTokens: count(body?.usage?.prompt_tokens_details?.cached_tokens)
-      });
+      };
+      report(policy ? {...usage, policy, reservation, ...(reservation?.allowed
+        ? account(usage, policy) : {accounting:'blocked', costNanoUsd:0})} : usage);
     }
   };
 }
