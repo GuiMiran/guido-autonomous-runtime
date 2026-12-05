@@ -102,3 +102,17 @@ are sent to the tiny experimental model. Reported outputs are exploratory
 and **not complete requirements coverage**. The full source and its hashes
 remain the authoritative evidence. Treat tiny-model conclusions as proposals,
 not verified SPECTRA compliance.
+
+## Focused planning and usage
+
+For a single-document task, POST /v1/tasks with
+`{"repository":"GastroFlow","sourcePath":".spectra/00-vision.md","goal":"Summarize the documented scope"}`.
+Choose an exact path from GET /v1/repositories. Omit sourcePath for cross-file work.
+Changing scope requires a new idempotency key. Only selected files are read and hashed.
+Stable excerpts precede the objective to permit provider prefix reuse. Cache hits depend on the backend.
+As before, keep repository goals within 450 characters.
+
+Each built-in inference attempt emits model.usage in the audit journal. Join by taskId
+with the terminal event. Unknown token counts are null. Cached input is part of input.
+promptChars measures user-message UTF-16 units only. Compare matched tasks and review
+plan correctness before claiming savings. Apply provider rates separately.
