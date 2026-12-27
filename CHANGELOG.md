@@ -1,6 +1,7 @@
 # Changelog
 
 ## [Unreleased]
+- Add owner-selected SPECTRA advisory Capability Gateway with immutable source pins, bounded hash-verified context and audit evidence; no executable tools or new model permissions.
 - Reconcile QA-Governor declaration with advisory-only planning and no tools; no runtime binding or release permission added.
 - Remove the historical .NET demo (src/, tests/, committed build output and TestResults, solution file, demo auth specs and its docs). CI now runs the unit tests of the two live Node modules, autonomy and evaluation.
 - Add root AGENTS navigation to the SPECTRA governance hub and an explicit,

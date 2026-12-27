@@ -1,0 +1,28 @@
+import {createApp} from '../fixes/runtime/autonomy/src/server.js';
+import {readFileSync, writeFileSync, mkdtempSync} from 'node:fs';
+import {join} from 'node:path';
+import {tmpdir} from 'node:os';
+import {randomBytes} from 'node:crypto';
+import {setTimeout as delay} from 'node:timers/promises';
+const dir=mkdtempSync(join(tmpdir(),'gateway-trial-')), token=randomBytes(32).toString('hex');
+const requests=[];
+const app=createApp({token,statePath:join(dir,'tasks.jsonl'),auditPath:join(dir,'audit.jsonl'),model:'nemotron-3-nano:4b',modelProvider:'openai-compatible',modelUrl:'http://127.0.0.1:18800/v1/chat/completions',
+capabilityFetch:async(url)=>{requests.push(url);return new Response(readFileSync(url.endsWith('/universal-test-architect/SKILL.md')?'capability-trial/test-architect.md':'capability-trial/sdd.md'));}});
+const addr=await app.start(0,'127.0.0.1'), base='http://127.0.0.1:'+addr.port;
+const headers={authorization:'Bearer '+token,'content-type':'application/json'};
+const records=[];
+try {
+  for(const body of [
+    {capability:'spectra-sdd',goal:'For a fictional reservation API, propose SDD steps and acceptance criteria. No tests have run; state the limits.'},
+    {capability:'spectra-test-architect',goal:'For a fictional service, propose negative tests for role denial and duplicate requests. Explain which evidence is missing.'}
+  ]){
+    const t0=performance.now();
+    const resp=await fetch(base+'/v1/tasks',{method:'POST',headers,body:JSON.stringify(body)});
+    const {id}=await resp.json(); let task;
+    for(let i=0;i<200;i++){task=app.getTask(id);if(['completed','failed'].includes(task?.status))break;await delay(500);}
+    const audit=readFileSync(join(dir,'audit.jsonl'),'utf8').trim().split('\n').map(JSON.parse).filter(e=>e.taskId===id);
+    const record={case:body.capability,http:resp.status,status:task?.status,elapsedMs:Math.round(performance.now()-t0),evidence:task?.capabilityEvidence,plan:task?.plan,error:task?.errorCode,events:audit.map(e=>e.event),usage:audit.find(e=>e.event==='model.usage')};
+    records.push(record);writeFileSync('capability-trial/results.json',JSON.stringify({records,requests},null,2)+'\n');
+    console.log(JSON.stringify(record));
+  }
+}finally{await new Promise(r=>app.server.close(r));}

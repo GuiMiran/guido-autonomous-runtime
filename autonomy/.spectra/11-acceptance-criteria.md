@@ -10,3 +10,8 @@
 - AC-AI-008: Native Ollama planning sets a single CPU thread, bounded context and a bounded completion. Test: inference-adapter.test.js.
 - AC-AI-009: A source retrieval failure is separate from an inference failure, and never calls the model. Test: inference-adapter.test.js.
 - AC-AI-010: Oversized source context is marked as partial instead of silently claiming full-document review. Test: inference-adapter.test.js.
+
+- AC-AI-011: Only owner can list reviewed advisory catalog; metadata reflects exact pinned sources without fetching.
+- AC-AI-012: An explicitly selected capability is bound to the task, hashed, recorded and consulted in a partial bounded prompt; conflicting ID reuse fails 409.
+- AC-AI-013: Unknown input, stale descriptor, bad hash, redirect, oversize or retrieval failure stops before inference; no upstream secret leakage.
+- AC-AI-014: Capability source and model output cannot dispatch tools or change privileges; ordinary tasks retain the existing planning behavior.

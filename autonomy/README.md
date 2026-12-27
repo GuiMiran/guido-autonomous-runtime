@@ -37,7 +37,7 @@ The process does not load `.env` automatically. Use a secured service environmen
 - Local bearer-token auth is MVP only. Production requires trusted identity, rate limits, TLS reverse proxy, robust database transactionality and out-of-band secret management.
 - Do not expose HTTP port 8787 to the Internet. Keep it on localhost or a private authenticated overlay.
 - The model endpoint is an outbound trusted inference dependency; do not pass an arbitrary request-supplied URL.
-- This service has no access to SPECTRA write operations; the specs here are a proposed project slice, not a claim that native Spectra verification passes.
+- The optional Capability Gateway consults pinned advisory SPECTRA skill documents; it does not install or execute skills or tools. This service has no access to SPECTRA write operations; the specs here are a proposed project slice, not a claim that native Spectra verification passes.
 
 ## Next phase
 Replace JSONL with PostgreSQL outbox + work queue; add administrator identity, policy-based capability grants, bounded sandbox workers, signed approval records, invariant tests, observability and controlled GitHub PR integration.
@@ -144,3 +144,39 @@ price (upper-estimate when discounted). Missing totals mean unknown, including
 network failures. Blocked calls cost zero. overBudget flags estimated overruns
 after a call. Fees, taxes and other provider charges are excluded. Compare matched
 GastroFlow tasks with distinct keys, identical goals and reviewed answers.
+
+## SPECTRA Capability Gateway — advisory references (Stage 1)
+The authenticated owner may discover and select operator-reviewed, immutable
+SPECTRA skills as planning references. This is **not** MCP tool execution,
+autonomous acquisition or model-directed routing. The currently registered
+references are SPECTRA SDD v1.0.0 and Universal Test Architect v0.1 (proposal).
+The catalog names source commit, path and SHA-256 alongside version/status.
+
+List registered references: `GET /v1/capabilities` (same owner bearer token).
+Submit with `POST /v1/tasks`, for example:
+
+```json
+{"goal":"Plan negative tests for a fictional reservation API","capability":"spectra-test-architect"}
+```
+
+Optionally include existing allowlisted `repository` and `sourcePath`. Only one
+capability is accepted; no custom URL, version, tool arguments or extra fields
+on such requests. A changed capability ID with an existing idempotency key is
+a conflict. The persisted descriptor must match the current registry at
+execution; update catalog entries only through reviewed code changes.
+
+The host fetches the selected public GitHub raw file with no credentials,
+redirects disabled, bounded stream (20,000 bytes), timeout (8 seconds) and exact
+SHA-256 verification. A failure is `CAPABILITY_READ_FAILED`, with no inference.
+Verified evidence is recorded in task metadata and a `capability.read` audit
+event; no full source, raw prompt or raw plan is copied to the audit. Model
+input receives deliberately partial, untrusted excerpts and a bounded owner
+objective (450 characters); the result is only proposal text, never an executed
+skill, verified evaluation or authorization. The current backend is unchanged.
+The initial catalog is pinned to SPECTRA main 707be422acd8413bbb2f3f9e58f10238a4a2d145;
+catalog extension requires review of exact source bytes and scope, and new
+side-effecting tools are outside this phase.
+
+Unit tests exercise offline fixture integrity and failure scenarios. External
+live retrieval, production operation, independent output quality assessment
+and deployment remain separate gates.
