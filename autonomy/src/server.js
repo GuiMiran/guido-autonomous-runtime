@@ -3,6 +3,7 @@ import { createHash, randomUUID, timingSafeEqual } from 'node:crypto';
 import { appendFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { decide } from './policy.js';
+import { capabilityList, getCapability, readCapability, composeCapabilityGoal } from './capability-catalog.js';
 import { createModelInference } from './inference.js';
 import { repositoryList, loadRepositoryContext, composeRepositoryGoal, REPOSITORIES } from './repository-catalog.js';
 
@@ -81,6 +82,18 @@ export function createApp(config) {
     update(task.id, { status: 'running', updatedAt: new Date().toISOString() });
     audit('task.running', { taskId: task.id });
     try {
+      let capability = null;
+      if (Object.hasOwn(task, 'capability')) {
+        try {
+          capability = await readCapability(task.capability, { fetchImpl: config.capabilityFetch });
+          update(task.id, { capabilityEvidence: capability.evidence });
+          audit('capability.read', { taskId: task.id, evidence: capability.evidence });
+        } catch {
+          update(task.id, { status: 'failed', errorCode: 'CAPABILITY_READ_FAILED', updatedAt: new Date().toISOString() });
+          audit('task.failed', { taskId: task.id, errorCode: 'CAPABILITY_READ_FAILED' });
+          return;
+        }
+      }
       let source = null;
       if (task.repository) {
         try {
@@ -93,7 +106,8 @@ export function createApp(config) {
           return;
         }
       }
-      const prompt = source ? composeRepositoryGoal(task.goal, source) : task.goal;
+      const prompt = capability ? composeCapabilityGoal(task.goal, source, capability)
+        : source ? composeRepositoryGoal(task.goal, source) : task.goal;
       try {
         if (config.budget) update(task.id, {billingAttemptReserved:true});
         const plan = await inference(prompt, metrics => {
@@ -116,6 +130,11 @@ export function createApp(config) {
     if (!sameToken(provided, token)) {
       audit('auth.denied', { path: pathname });
       return json(res, 401, { error: 'UNAUTHENTICATED' });
+    }
+    if (pathname === '/v1/capabilities' && req.method === 'GET') {
+      const policy = decide('capability.list', { ownerAuthenticated: true });
+      if (!policy.allowed) return json(res, 403, { error: policy.reason });
+      return json(res, 200, { capabilities: capabilityList() });
     }
     if (pathname === '/v1/repositories' && req.method === 'GET') {
       return json(res, 200, { repositories: repositoryList() });
@@ -142,13 +161,19 @@ export function createApp(config) {
         return json(res, 400, { error: 'REPOSITORY_NOT_ALLOWLISTED' });
       if (body.sourcePath !== undefined && !REPOSITORIES[body.repository]?.files?.includes(body.sourcePath))
         return json(res, 400, { error: 'PATH_NOT_ALLOWLISTED' });
+      const capability = getCapability(body.capability);
+      if (Object.hasOwn(body, 'capability')) {
+        if (!capability) return json(res, 400, { error: 'CAPABILITY_NOT_ALLOWLISTED' });
+        if (Object.keys(body).some(field => !['goal', 'repository', 'sourcePath', 'capability'].includes(field)))
+          return json(res, 400, { error: 'INVALID_CAPABILITY_FIELDS' });
+      }
       const key = req.headers['idempotency-key'];
       if (key !== undefined && (typeof key !== 'string' || !/^[a-zA-Z0-9][a-zA-Z0-9_.:-]{0,127}$/.test(key)))
         return json(res, 400, { error: 'INVALID_IDEMPOTENCY_KEY' });
       if (key !== undefined) {
         const existing = [...tasks.values()].find(t => t.idempotencyKey === key);
         if (existing) {
-          if (existing.sourcePath !== body.sourcePath || existing.goal !== body.goal.trim() || (existing.repository ?? null) !== (body.repository ?? null))
+          if (existing.capability?.id !== body.capability || existing.sourcePath !== body.sourcePath || existing.goal !== body.goal.trim() || (existing.repository ?? null) !== (body.repository ?? null))
             return json(res, 409, { error: 'IDEMPOTENCY_CONFLICT' });
           return json(res, 200, { id: existing.id, status: existing.status, reused: true });
         }
@@ -156,7 +181,7 @@ export function createApp(config) {
       if ([...tasks.values()].filter(t => ['queued','running'].includes(t.status)).length >= MAX_QUEUE)
         return json(res, 429, { error: 'QUEUE_FULL' });
       const now = new Date().toISOString();
-      const task = { id: randomUUID(), goal: body.goal.trim(), ...(body.repository ? { repository: body.repository } : {}), ...(body.sourcePath ? { sourcePath: body.sourcePath } : {}), ...(key ? { idempotencyKey: key } : {}), status: 'queued', createdAt: now, updatedAt: now };
+      const task = { id: randomUUID(), goal: body.goal.trim(), ...(capability ? { capability } : {}), ...(body.repository ? { repository: body.repository } : {}), ...(body.sourcePath ? { sourcePath: body.sourcePath } : {}), ...(key ? { idempotencyKey: key } : {}), status: 'queued', createdAt: now, updatedAt: now };
       tasks.set(task.id, task);
       writeLine(statePath, { type: 'task', task });
       audit('task.submitted', { taskId: task.id, goalSha256: digest(task.goal) });

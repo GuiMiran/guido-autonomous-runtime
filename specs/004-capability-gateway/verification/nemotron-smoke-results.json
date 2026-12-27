@@ -1,0 +1,88 @@
+{
+  "records": [
+    {
+      "case": "spectra-sdd",
+      "http": 202,
+      "status": "completed",
+      "elapsedMs": 35075,
+      "evidence": {
+        "id": "spectra-sdd",
+        "version": "1.0.0",
+        "status": "reference",
+        "path": "skills/SKILL.md",
+        "sha256": "80d832b9fc6717199b300ee069bce2ebf8595907da463a9eb98ca4adf6964240",
+        "mode": "advisory",
+        "repo": "GuiMiran/spectra",
+        "revision": "707be422acd8413bbb2f3f9e58f10238a4a2d145",
+        "bytes": 15620,
+        "excerptChars": 1200,
+        "partial": true
+      },
+      "plan": "**Plan:**\n\n1. **Identify Domain Requirements**  \n   - Use the Spectra framework to define business rules, invariants, and contracts for a fictional reservation API.  \n   - Evidence path: Spectra description states it structures domain knowledge into 13 layers for AI consumption.  \n   - Gap: No actual domain rules provided; only framework structure is known.\n\n2. **Structure Specifications in 13 Layers**  \n   - Follow Spectra’s 13-layer structure to organize domain specs.  \n   - Evidence path: Spectra’s 13-layer structure is cited in the document.  \n   - Gap: No layer definitions or examples provided; only framework name and purpose are known.\n\n3. **Define Acceptance Criteria**  \n   - Criteria must be verifiable via Spectra’s structure: e.g., “Reservation is valid only if date is in future and user is authenticated.”  \n   - Evidence path: Spectra claims to enforce invariants and contracts.  \n   - Gap: No specific criteria are given; acceptance criteria must be inferred from framework claims.\n\n4. **Limitations**  \n   - No tools available to validate or execute Spectra implementation.  \n   - No",
+      "events": [
+        "task.submitted",
+        "task.running",
+        "capability.read",
+        "model.usage",
+        "task.completed"
+      ],
+      "usage": {
+        "id": "691e35d5-a535-4112-91d3-8a6e1114e3e2",
+        "at": "2026-12-27T16:30:42.584Z",
+        "event": "model.usage",
+        "taskId": "2b8fdc85-7f4c-4af3-be14-5f5ead642870",
+        "modelProvider": "openai-compatible",
+        "model": "nemotron-3-nano:4b",
+        "elapsedMs": 33602,
+        "promptChars": 1691,
+        "inputTokens": 519,
+        "outputTokens": 256,
+        "cachedInputTokens": 0
+      }
+    },
+    {
+      "case": "spectra-test-architect",
+      "http": 202,
+      "status": "completed",
+      "elapsedMs": 34555,
+      "evidence": {
+        "id": "spectra-test-architect",
+        "version": "0.1",
+        "status": "proposal",
+        "path": "skills/universal-test-architect/SKILL.md",
+        "sha256": "ecadb729c2f2151a490b3c5dc2a93913434ad8549768becd2ca59336ad6d501e",
+        "mode": "advisory",
+        "repo": "GuiMiran/spectra",
+        "revision": "707be422acd8413bbb2f3f9e58f10238a4a2d145",
+        "bytes": 3234,
+        "excerptChars": 1200,
+        "partial": true
+      },
+      "plan": "**Advisory Plan:**\n\n1. **Evidence Paths:**  \n   - Role denial: Verify that unauthorized agents cannot execute permitted actions.  \n   - Duplicate requests: Confirm that repeated identical requests are either ignored or properly handled.  \n\n2. **Gaps:**  \n   - No evidence of role-based access enforcement in test outcomes.  \n   - No trace or evidence of duplicate request handling (e.g., rate limiting, deduplication).  \n   - No negative test cases defined or linked to SPECTRA rules (03–12).  \n\n3. **Verification Steps:**  \n   - Trace test results to SPECTRA rule IDs (03, 11, 12) to confirm negative outcomes are recorded.  \n   - Check that agent/skill definitions (08–10) include access control logic.  \n   - Validate that acceptance criteria (11) explicitly cover role denial and duplicate handling.  \n\n4. **Owner Objective:**  \n   - Add negative test cases for role denial and duplicate requests with traceable evidence.  \n   - Record missing evidence as gaps in SPECTRA layer 12 (trace) and 03 (rules).  \n  ",
+      "events": [
+        "task.submitted",
+        "task.running",
+        "capability.read",
+        "model.usage",
+        "task.completed"
+      ],
+      "usage": {
+        "id": "1f98cc51-8a20-41fb-92a4-1e2243321954",
+        "at": "2026-12-27T16:31:17.125Z",
+        "event": "model.usage",
+        "taskId": "6cae50f1-25b4-414f-a6ff-91013940cbe8",
+        "modelProvider": "openai-compatible",
+        "model": "nemotron-3-nano:4b",
+        "elapsedMs": 33129,
+        "promptChars": 1726,
+        "inputTokens": 437,
+        "outputTokens": 256,
+        "cachedInputTokens": 29
+      }
+    }
+  ],
+  "requests": [
+    "https://raw.githubusercontent.com/GuiMiran/spectra/707be422acd8413bbb2f3f9e58f10238a4a2d145/skills/SKILL.md",
+    "https://raw.githubusercontent.com/GuiMiran/spectra/707be422acd8413bbb2f3f9e58f10238a4a2d145/skills/universal-test-architect/SKILL.md"
+  ]
+}

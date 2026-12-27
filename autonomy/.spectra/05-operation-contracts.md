@@ -25,3 +25,10 @@ Missing key retains the existing HTTP 202 behavior.
 The trusted host calls the internal Ollama `/api/generate` endpoint.
 The model may only return untrusted plan text. No code or tool calls are executed.
 The native request limits CPU threads (1), context (1536) and output tokens (128).
+
+## GET /v1/capabilities
+Preconditions: authenticated owner.
+Postconditions: metadata only: id, version, status, mode (advisory), repo, revision, path, sha256. No source fetch or inference.
+
+## Capability-scoped POST /v1/tasks
+Optional capability ID selects one immutable catalog descriptor. Other supported request fields: goal, repository, sourcePath. Unknown ID or extra fields on a capability-bearing request: 400. Same idempotency key with changed capability ID: 409. Stored descriptor must match current catalog before source retrieval; no arbitrary URLs or versions. The host checks a pinned document's SHA-256, with 20,000-byte stream cap and eight-second timeout; redirect, stale pin or retrieval failure: FAILED/CAPABILITY_READ_FAILED before inference. Verified provenance and excerpt length are recorded; model receives partial untrusted excerpts and a bounded objective. COMPLETED means only a plan was returned, never that a skill was executed or validated.
